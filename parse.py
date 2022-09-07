@@ -180,7 +180,7 @@ class Laps(list):
         # (ex. "Lap Time" and "Diff to Last Lap") into timedeltas.
         for lap in self:
             temp_stint.add_lap(lap)
-            if [lap_number for lap_number in driver_change_laps if lap_number == lap.number]:
+            if lap.number in driver_change_laps:
                 print(f"Driver change assumed @ {lap}, driving time: {temp_stint.time_in_car()}")
                 # This is a guess.  Likely Possibilities?
                 #   1. Pit stop
