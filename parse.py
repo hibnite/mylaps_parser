@@ -9,6 +9,40 @@ import csv
 import re
 from datetime import datetime,timedelta
 
+class Lap:
+    def __init__(self, lap_number: int, lap_time: timedelta, diff_to_last: timedelta):
+        self.number = lap_number
+        self.time = lap_time
+        self.diff_to_last = diff_to_last
+
+    def __str__(self):
+        return f"{self.time}, #{self.number}"
+
+    def __repr__(self):
+        return f"Lap #{self.number}, Time: {self.time}, Diff-to-Last: {self.diff_to_last}"
+
+    @classmethod
+    def from_dictionary(cls, entry):
+        return cls(int(entry['Lap']), parseLapTime(entry['Lap Time']), parseLapTime(entry['Diff to Last Lap']))
+
+class Laps(list):
+    def __init_subclass__(cls) -> None:
+        return super().__init_subclass__()
+
+    def over_threshold(self, threshold: timedelta) -> list:
+        return [lap for lap in self if lap.diff_to_last > threshold]
+
+    def total_time(self) -> timedelta:
+        return sum([lap.time for lap in self], timedelta())
+
+    def total_diff_time(self) -> timedelta:
+        return sum([lap.diff_to_last for lap in self], timedelta())
+
+    def average(self) -> Lap:
+        return Lap(lap_number = 0,
+                   lap_time = self.total_time() / len(self),
+                   diff_to_last = self.total_diff_time() / len(self))
+
 # What kind of calculations do we want to do?
 # 1. We need to try to split everything into "drivers"
 #    I guess part of that could be manual... how many drivers are there?
@@ -47,50 +81,46 @@ from datetime import datetime,timedelta
 # - number of laps
 
 class Driver:
-    def __init__(self, driver_order_number = 1, starting_lap_number = 0):
+    def __init__(self, driver_order_number = 1):
         self.driver_number = driver_order_number
-        self.starting_lap = starting_lap_number
-        self.laps = []
-        self.fastest_laptime = timedelta()
-        self.fastest_lap_num = 0
-        self.slowest_laptime = timedelta() # so we can discount pit lap
-        self.slowest_lap_num = 0
+        self.laps = Laps()
+        self.fastest_lap = None
+        self.slowest_lap = None # so we can discount pit lap
 
-    def add_lap(self, lap: timedelta):
+    def add_lap(self, lap: Lap):
         #print(f"Adding lap: {lap}")
         self.laps.append(lap)
-        if lap < self.fastest_laptime or self.fastest_laptime == timedelta():
-            self.fastest_laptime = lap
-            self.fastest_lap_num = self.starting_lap + len(self.laps) - 1
-        if lap > self.slowest_laptime:
-            self.slowest_laptime = lap
-            self.slowest_lap_num = self.starting_lap + len(self.laps) - 1
+        if self.fastest_lap is None or lap.time < self.fastest_lap.time:
+            self.fastest_lap = lap
+        if self.slowest_lap is None or lap.time > self.slowest_lap.time:
+            self.slowest_lap = lap
         #print(self)
 
     def get_average(self, exclude_slowest_lap = False) -> timedelta:
         if exclude_slowest_lap and len(self.laps) > 1:
-            less_slowest = (self.time_in_car() - self.slowest_laptime).seconds
+            less_slowest = (self.time_in_car() - self.slowest_lap.time).seconds
             return timedelta(seconds = (less_slowest / (len(self.laps) - 1)))
         else:
             return timedelta(seconds = self.time_in_car().seconds / len(self.laps))
 
     def time_in_car(self) -> timedelta:
-        return sum(self.laps, timedelta())
+        return sum([lap.time for lap in self.laps], timedelta())
 
     def __str__(self):
-        ending_lap = self.starting_lap + len(self.laps) - 1
         return f"""
-                Driver #{self.driver_number}, Laps: {len(self.laps)} ({self.starting_lap}-{ending_lap})
+            Driver #{self.driver_number}, Laps: {len(self.laps)} ({self.laps[0].number}-{self.laps[-1].number})
                 Total driving time: {self.time_in_car()}
-                Fastest laptime: {self.fastest_laptime} ({self.fastest_lap_num})
-                Slowest laptime: {self.slowest_laptime} ({self.slowest_lap_num})
+                Fastest laptime: {self.fastest_lap}
+                Slowest laptime: {self.slowest_lap}
                 Average laptime: {self.get_average()}
                 Average laptime: {self.get_average(True)}  (less slowest lap)"""
 
-def parse(csv_filename):
+    def __repr__(self):
+        return str(self)
+
+def parse(csv_filename) -> Laps:
     """
-    Parse the provided CSV file and return a dictionary.
-    The first line in the file should be the column headings.
+    @brief Parse the provided CSV file and return a list of Laps.
 
     The CSV file is assumed to be formatted where the first line is
     the column header, and the rest is lap timeing data following the
@@ -104,44 +134,19 @@ def parse(csv_filename):
     Everything is a string, so part of parsing will be to convert the data
     to a usable form:
     "Lap" -> integer
-    "Lap Time" -> time duration MM:SS.sss
-    "Diff to Last Lap" -> time duration MM:SS.sss
-    NOTE: For Lemons, they time both days as one race, with overnight being
-          one reaaaaally long pit stop for everyone.  In that case, the
-          format would be HH:MM:SS.ss, but most of the time the HH is omitted.
-    NOTE: Some data fields will be kept as strings, if we don't use them.
+    "Lap Time" -> timedate.timedelta
+    "Diff to Last Lap" -> timedate.timedelta
     """
-    print("Filename: ", csv_filename)
+    print(f"Filename: {csv_filename}")
+    laps = Laps()
     # Open read-only, text-mode, UTF-8 encoding
     with open(csv_filename, mode='rt', encoding='utf-8') as csv_file:
         reader = csv.DictReader(csv_file)
-        drivers = []
-        temp_driver = Driver(1, 1)
-        # After parsing the CSV file, all the data is still in string form.
-        # Convert the lap numbers into integers and the time durations
-        # (ex. "Lap Time" and "Diff to Last Lap") into timedeltas.
         for entry in reader:
-            lap_number = int(entry['Lap'])
-            temp_driver.add_lap(parseLapTime(entry['Lap Time']))
-            if parseLapTime(entry['Diff to Last Lap']) > timedelta(minutes = 2):
-                print(f"Long lap detected: Lap #{lap_number}, driving time: {temp_driver.time_in_car()}")
-                # This is a very long lap.  Likely Possibilities?
-                #   1. Pit stop
-                #   2. Black flag
-                #   3. [unlikely] red flag
-                # How to determine if it is a pit stop?
-                #   - Let's say, the driver needs to be in the car for at least
-                #     an hour before we think it is a pit stop.
-                # There's still room for error, but it's a good start.
-                if temp_driver.time_in_car() > timedelta(hours = 1):
-                    drivers.append(temp_driver)
-                    print(temp_driver)
-                    print("Starting new driver")
-                    temp_driver = Driver(temp_driver.driver_number + 1, lap_number + 1)
-                else:
-                    print("Ignored")
-        print(temp_driver)
+            laps.append(Lap.from_dictionary(entry))
         csv_file.close()
+    print(f"Found {len(laps)} laps")
+    return laps
 
 def parseLapTime(lap_time: str) -> timedelta:
     '''
@@ -198,7 +203,40 @@ def test_parseLapTime():
     assert(timedelta(hours =  2, minutes = 12, seconds = 57, microseconds = 122000) == parseLapTime('02:12:57.122'))
     assert(timedelta(hours = 23, minutes = 12, seconds = 57, microseconds = 122000) == parseLapTime('23:12:57.122'))
 
+def guess_drivers(laps: Laps) -> list:
+    slow_laps = Laps(laps.over_threshold(timedelta(minutes = 2)))
+    print(f"Slow Laps ({len(slow_laps)}):")
+    for i, slow_lap in enumerate(slow_laps):
+        print(f"[{i}]: {repr(slow_lap)}")
+    print(f"Average: {repr(slow_laps.average())}")
 
+    drivers = []
+    temp_driver = Driver(1)
+    # After parsing the CSV file, all the data is still in string form.
+    # Convert the lap numbers into integers and the time durations
+    # (ex. "Lap Time" and "Diff to Last Lap") into timedeltas.
+    for lap in laps:
+        temp_driver.add_lap(lap)
+        if lap.diff_to_last > timedelta(minutes = 2):
+            print(f"Long lap detected: {lap}, driving time: {temp_driver.time_in_car()}")
+            # This is a very long lap.  Likely Possibilities?
+            #   1. Pit stop
+            #   2. Black flag
+            #   3. [unlikely] red flag
+            # How to determine if it is a pit stop?
+            #   - Let's say, the driver needs to be in the car for at least
+            #     an hour before we think it is a pit stop.
+            # There's still room for error, but it's a good start.
+            if temp_driver.time_in_car() > timedelta(hours = 1):
+                drivers.append(temp_driver)
+                #print(temp_driver)
+                print("Starting new driver")
+                temp_driver = Driver(temp_driver.driver_number + 1)
+            else:
+                print("Ignored")
+    drivers.append(temp_driver)
+    #print(temp_driver)
+    return drivers
 
 
 def main():
@@ -210,7 +248,9 @@ def main():
         print(f"Usage: {sys.argv[0]} <csv_filename>")
     else:
         print(f"sys.argv: {sys.argv}") # debug
-        parse(sys.argv[1])
+        laps = parse(sys.argv[1])
+        drivers = guess_drivers(laps)
+        print(drivers)
 
     # Not sure how/when tests are normally done in python, so start here:
     test_parseLapTime()
