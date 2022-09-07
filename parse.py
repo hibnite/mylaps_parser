@@ -8,6 +8,7 @@ import sys
 import csv
 import re
 from datetime import datetime,timedelta
+from statistics import stdev
 
 class Lap:
     def __init__(self, lap_number: int, lap_time: timedelta, diff_to_last: timedelta):
@@ -25,26 +26,9 @@ class Lap:
     def from_dictionary(cls, entry):
         return cls(int(entry['Lap']), parseLapTime(entry['Lap Time']), parseLapTime(entry['Diff to Last Lap']))
 
-class Laps(list):
-    def __init_subclass__(cls) -> None:
-        return super().__init_subclass__()
-
-    def over_threshold(self, threshold: timedelta) -> list:
-        return [lap for lap in self if lap.diff_to_last > threshold]
-
-    def total_time(self) -> timedelta:
-        return sum([lap.time for lap in self], timedelta())
-
-    def total_diff_time(self) -> timedelta:
-        return sum([lap.diff_to_last for lap in self], timedelta())
-
-    def average(self) -> Lap:
-        return Lap(lap_number = 0,
-                   lap_time = self.total_time() / len(self),
-                   diff_to_last = self.total_diff_time() / len(self))
 
 # What kind of calculations do we want to do?
-# 1. We need to try to split everything into "drivers"
+# 1. We need to try to split everything into "stints"
 #    I guess part of that could be manual... how many drivers are there?
 #    Ideally, we'd be able to determine that automatically.
 #    What would such an algorithm look like?
@@ -74,16 +58,16 @@ class Laps(list):
 # In fact, this could be part of a DriverList class or something.
 # Take an average of the time-between-slow-laps.
 #
-# Once we have laps organized per-driver, we can then do per-driver analytics:
+# Once we have laps organized per-stint, we can then do per-stint analytics:
 # - average lap time (excluding pit lap(s))
 # - time in car
 # - fastest lap (# and time)
 # - number of laps
 
-class Driver:
-    def __init__(self, driver_order_number = 1):
-        self.driver_number = driver_order_number
-        self.laps = Laps()
+class Stint:
+    def __init__(self, stint_number = 1):
+        self.number = stint_number
+        self.laps = []
         self.fastest_lap = None
         self.slowest_lap = None # so we can discount pit lap
 
@@ -107,8 +91,10 @@ class Driver:
         return sum([lap.time for lap in self.laps], timedelta())
 
     def __str__(self):
+        if len(self.laps) == 0:
+            return f"""No Laps"""
         return f"""
-            Driver #{self.driver_number}, Laps: {len(self.laps)} ({self.laps[0].number}-{self.laps[-1].number})
+            Stint #{self.number}, Laps: {len(self.laps)} ({self.laps[0].number}-{self.laps[-1].number})
                 Total driving time: {self.time_in_car()}
                 Fastest laptime: {self.fastest_lap}
                 Slowest laptime: {self.slowest_lap}
@@ -117,6 +103,97 @@ class Driver:
 
     def __repr__(self):
         return str(self)
+
+
+class Laps(list):
+    def __init_subclass__(cls) -> None:
+        return super().__init_subclass__()
+
+    def over_threshold(self, threshold: timedelta) -> list:
+        return Laps([lap for lap in self if lap.diff_to_last > threshold])
+
+    def total_time(self) -> timedelta:
+        return sum([lap.time for lap in self], timedelta())
+
+    def total_diff_time(self) -> timedelta:
+        return sum([lap.diff_to_last for lap in self], timedelta())
+
+    def average(self) -> Lap:
+        # The lap_number will be the "average number of laps" between laps.
+        # This is the same as the last lap number / entries
+        return Lap(lap_number = self[-1].number / len(self),
+                   lap_time = self.total_time() / len(self),
+                   diff_to_last = self.total_diff_time() / len(self))
+
+    def guess_stints(self, pit_threshold = timedelta(minutes = 2)) -> list:
+        # First, find all the laps over the threshold (ie. pit laps).
+        # These are the interesting points, because it is where a driver
+        # change may have occurred (ie. new driving stint)
+        pit_laps = self.over_threshold(pit_threshold)
+        print(f"Found {len(pit_laps)} over {pit_threshold} diff-to-last-lap pit threshold")
+
+        # However, what we really want to know, is how many laps did the
+        # driver perform BETWEEN pit stops.  Be sure to include the last
+        # stint in the race (ie. the laps after the last pit stop).
+        laps_per_pit = []
+        last_count = 0
+        for lap in pit_laps:
+            laps_per_pit.append(lap.number - last_count)
+            last_count = lap.number
+        laps_per_pit.append(len(self) - pit_laps[-1].number) # include end of race (ie. last stint)
+        print(f"# of laps between pits: {laps_per_pit}")
+
+        # If there's a stint that had less than the average number of laps,
+        # see if it is still within the standard deviation when combined
+        # with the next stint (if there is one):
+        average_lap_count = sum(laps_per_pit)/len(laps_per_pit)
+        std_dev_lap_count = stdev(laps_per_pit)
+        lower_limit = average_lap_count - std_dev_lap_count
+        upper_limit = average_lap_count + std_dev_lap_count
+        #print(f"Average: {average_lap_count}, Std Dev: {std_dev_lap_count}")
+        #print(f"Acceptable lap count range: {lower_limit}-{upper_limit}")
+
+        #print(f"Before: {laps_per_pit}")
+        combined_stints = []
+        for i, lap_count in enumerate(laps_per_pit):
+            #print(f"i({i}), lap_count({lap_count})")
+            if (lap_count < average_lap_count and i + 1 < len(laps_per_pit) and
+                    lower_limit < lap_count + laps_per_pit[i+1] < upper_limit):
+                print(f"Combining stint {i+1} and {i+2} makes {lap_count + laps_per_pit[i+1]} laps")
+                laps_per_pit[i] += laps_per_pit[i+1]
+                laps_per_pit.remove(laps_per_pit[i+1])
+        #print(f"After: {laps_per_pit}")
+
+        # Convert back to a list of absolute lap numbers.
+        driver_change_laps = [ laps_per_pit[0] ]
+        # Skip the last entry, since that's the last lap of the race.
+        for lap_count in laps_per_pit[1:-1]:
+            driver_change_laps.append(lap_count + driver_change_laps[-1])
+        #print(f"Driver changes at laps: {driver_change_laps}")
+
+        # Finally, return a list of Stints
+        stints = []
+        temp_stint = Stint(1)
+        # After parsing the CSV file, all the data is still in string form.
+        # Convert the lap numbers into integers and the time durations
+        # (ex. "Lap Time" and "Diff to Last Lap") into timedeltas.
+        for lap in self:
+            temp_stint.add_lap(lap)
+            if [lap_number for lap_number in driver_change_laps if lap_number == lap.number]:
+                print(f"Driver change assumed @ {lap}, driving time: {temp_stint.time_in_car()}")
+                # This is a guess.  Likely Possibilities?
+                #   1. Pit stop
+                #   2. Black flag
+                #   3. [unlikely] red flag
+                # There's still room for error, but it's a good start.
+                stints.append(temp_stint)
+                #print(temp_stint)
+                #print("Starting new driver stint...")
+                temp_stint = Stint(temp_stint.number + 1)
+        stints.append(temp_stint)
+        #print(temp_stint)
+        return stints
+
 
 def parse(csv_filename) -> Laps:
     """
@@ -203,41 +280,24 @@ def test_parseLapTime():
     assert(timedelta(hours =  2, minutes = 12, seconds = 57, microseconds = 122000) == parseLapTime('02:12:57.122'))
     assert(timedelta(hours = 23, minutes = 12, seconds = 57, microseconds = 122000) == parseLapTime('23:12:57.122'))
 
-def guess_drivers(laps: Laps) -> list:
-    slow_laps = Laps(laps.over_threshold(timedelta(minutes = 2)))
-    print(f"Slow Laps ({len(slow_laps)}):")
-    for i, slow_lap in enumerate(slow_laps):
-        print(f"[{i}]: {repr(slow_lap)}")
-    print(f"Average: {repr(slow_laps.average())}")
-
-    drivers = []
-    temp_driver = Driver(1)
-    # After parsing the CSV file, all the data is still in string form.
-    # Convert the lap numbers into integers and the time durations
-    # (ex. "Lap Time" and "Diff to Last Lap") into timedeltas.
-    for lap in laps:
-        temp_driver.add_lap(lap)
-        if lap.diff_to_last > timedelta(minutes = 2):
-            print(f"Long lap detected: {lap}, driving time: {temp_driver.time_in_car()}")
-            # This is a very long lap.  Likely Possibilities?
-            #   1. Pit stop
-            #   2. Black flag
-            #   3. [unlikely] red flag
-            # How to determine if it is a pit stop?
-            #   - Let's say, the driver needs to be in the car for at least
-            #     an hour before we think it is a pit stop.
-            # There's still room for error, but it's a good start.
-            if temp_driver.time_in_car() > timedelta(hours = 1):
-                drivers.append(temp_driver)
-                #print(temp_driver)
-                print("Starting new driver")
-                temp_driver = Driver(temp_driver.driver_number + 1)
-            else:
-                print("Ignored")
-    drivers.append(temp_driver)
-    #print(temp_driver)
-    return drivers
-
+def test_stint_guessing():
+    print("test_stint_guessing:")
+    # In the Brainerd race, we had 5 drivers.
+    # Driver #1 had an extra pit stop, about 1 hour in, to check body bushings
+    # because of an excessive popping noise under cornering.
+    # Driver #4 came in early because wasn't feeling well.
+    #
+    # There were pit stops at laps: 23, 35, 66, 96, 117, end-of-race
+    #                                \  /    |   |   |     |
+    #                     Lap count:  35,   31, 30,  21,  42
+    #
+    # The guessing algorithm is expected to combine the first pit stop, because
+    # it wasn't a driver change, and not be fooled by the early pit stop.
+    expected_stints = [ 35, 66, 96, 117 ]
+    stints = parse("./sample_files/brainerd_sat.csv").guess_stints(timedelta(minutes = 2))
+    for guess, expected in zip(stints, expected_stints):
+        #print(f"guess: {guess.laps[-1].number}, expected: {expected}")
+        assert(guess.laps[-1].number == expected)
 
 def main():
     """Parse the provided CSV file.  If none provided, print the help."""
@@ -248,12 +308,11 @@ def main():
         print(f"Usage: {sys.argv[0]} <csv_filename>")
     else:
         print(f"sys.argv: {sys.argv}") # debug
-        laps = parse(sys.argv[1])
-        drivers = guess_drivers(laps)
-        print(drivers)
+        print(f"Driver Analysis: {parse(sys.argv[1]).guess_stints()}")
 
     # Not sure how/when tests are normally done in python, so start here:
     test_parseLapTime()
+    test_stint_guessing()
 
 if __name__=="__main__":
     main()
