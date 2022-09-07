@@ -24,7 +24,9 @@ class Lap:
 
     @classmethod
     def from_dictionary(cls, entry):
-        return cls(int(entry['Lap']), parseLapTime(entry['Lap Time']), parseLapTime(entry['Diff to Last Lap']))
+        return cls(lap_number = int(entry['Lap']),
+                   lap_time = parse_lap_time(entry['Lap Time']),
+                   diff_to_last = parse_lap_time(entry['Diff to Last Lap']))
 
 
 # What kind of calculations do we want to do?
@@ -84,15 +86,15 @@ class Stint:
         if exclude_slowest_lap and len(self.laps) > 1:
             less_slowest = (self.time_in_car() - self.slowest_lap.time).seconds
             return timedelta(seconds = (less_slowest / (len(self.laps) - 1)))
-        else:
-            return timedelta(seconds = self.time_in_car().seconds / len(self.laps))
+
+        return timedelta(seconds = self.time_in_car().seconds / len(self.laps))
 
     def time_in_car(self) -> timedelta:
         return sum([lap.time for lap in self.laps], timedelta())
 
     def __str__(self):
         if len(self.laps) == 0:
-            return f"""No Laps"""
+            return "No Laps"
         return f"""
             Stint #{self.number}, Laps: {len(self.laps)} ({self.laps[0].number}-{self.laps[-1].number})
                 Total driving time: {self.time_in_car()}
@@ -154,7 +156,6 @@ class Laps(list):
         #print(f"Acceptable lap count range: {lower_limit}-{upper_limit}")
 
         #print(f"Before: {laps_per_pit}")
-        combined_stints = []
         for i, lap_count in enumerate(laps_per_pit):
             #print(f"i({i}), lap_count({lap_count})")
             if (lap_count < average_lap_count and i + 1 < len(laps_per_pit) and
@@ -225,7 +226,7 @@ def parse(csv_filename) -> Laps:
     print(f"Found {len(laps)} laps")
     return laps
 
-def parseLapTime(lap_time: str) -> timedelta:
+def parse_lap_time(lap_time: str) -> timedelta:
     '''
     Handle time string formats "HH:MM:SS.sss" and "MM:SS.sss"
     NOTE: strptime's %f is expecting microseconds (6 decimal places), so it
@@ -260,25 +261,52 @@ def parseLapTime(lap_time: str) -> timedelta:
     default_date = datetime.strptime('00:00:00', '%H:%M:%S')
     if re.match(has_hours, lap_time):
         return datetime.strptime(lap_time, '%H:%M:%S.%f') - default_date
-    elif re.match(has_minutes, lap_time):
+    if re.match(has_minutes, lap_time):
         return datetime.strptime(lap_time, '%M:%S.%f') - default_date
-    elif re.match(has_seconds, lap_time):
+    if re.match(has_seconds, lap_time):
         return datetime.strptime(lap_time, '%S.%f') - default_date
-    else:
-        #print("Pattern not recognized: ", lap_time)
-        return timedelta()
 
-def test_parseLapTime():
-    print("test_parseLapTime")
-    assert(timedelta(hours =  0, minutes =  0, seconds =  0, microseconds = 0)      == parseLapTime('-0000'))
-    assert(timedelta(hours =  0, minutes =  0, seconds = 56, microseconds = 22000)  == parseLapTime(' 56.022'))
-    assert(timedelta(hours =  0, minutes =  0, seconds = 56, microseconds = 22000)  == parseLapTime('56.022'))
-    assert(timedelta(hours =  0, minutes =  1, seconds = 56, microseconds = 22000)  == parseLapTime('1:56.022'))
-    assert(timedelta(hours =  0, minutes =  1, seconds = 56, microseconds = 22000)  == parseLapTime('  "1:56.022"'))
-    assert(timedelta(hours =  0, minutes = 15, seconds = 12, microseconds = 1000)   == parseLapTime('15:12.001'))
-    assert(timedelta(hours =  2, minutes = 12, seconds = 57, microseconds = 122000) == parseLapTime('2:12:57.122'))
-    assert(timedelta(hours =  2, minutes = 12, seconds = 57, microseconds = 122000) == parseLapTime('02:12:57.122'))
-    assert(timedelta(hours = 23, minutes = 12, seconds = 57, microseconds = 122000) == parseLapTime('23:12:57.122'))
+    #print("Pattern not recognized: ", lap_time)
+    return timedelta()
+
+def test_parse_lap_time():
+    print("test_parse_lap_time")
+    assert(parse_lap_time('-0000')          == timedelta(hours =  0,
+                                                         minutes =  0,
+                                                         seconds =  0,
+                                                         microseconds = 0))
+    assert(parse_lap_time(' 56.022')        == timedelta(hours =  0,
+                                                         minutes =  0,
+                                                         seconds = 56,
+                                                         microseconds = 22000))
+    assert(parse_lap_time('56.022')         == timedelta(hours =  0,
+                                                         minutes =  0,
+                                                         seconds = 56,
+                                                         microseconds = 22000))
+    assert(parse_lap_time('1:56.022')       == timedelta(hours =  0,
+                                                         minutes =  1,
+                                                         seconds = 56,
+                                                         microseconds = 22000))
+    assert(parse_lap_time('  "1:56.022"')   == timedelta(hours =  0,
+                                                         minutes =  1,
+                                                         seconds = 56,
+                                                         microseconds = 22000))
+    assert(parse_lap_time('15:12.001')      == timedelta(hours =  0,
+                                                         minutes = 15,
+                                                         seconds = 12,
+                                                         microseconds = 1000))
+    assert(parse_lap_time('2:12:57.122')    == timedelta(hours =  2,
+                                                         minutes = 12,
+                                                         seconds = 57,
+                                                         microseconds = 122000))
+    assert(parse_lap_time('02:12:57.122')   == timedelta(hours =  2,
+                                                         minutes = 12,
+                                                         seconds = 57,
+                                                         microseconds = 122000))
+    assert(parse_lap_time('23:12:57.122')   == timedelta(hours = 23,
+                                                         minutes = 12,
+                                                         seconds = 57,
+                                                         microseconds = 122000))
 
 def test_stint_guessing():
     print("test_stint_guessing:")
@@ -297,7 +325,7 @@ def test_stint_guessing():
     stints = parse("./sample_files/brainerd_sat.csv").guess_stints(timedelta(minutes = 2))
     for guess, expected in zip(stints, expected_stints):
         #print(f"guess: {guess.laps[-1].number}, expected: {expected}")
-        assert(guess.laps[-1].number == expected)
+        assert guess.laps[-1].number == expected
 
 def main():
     """Parse the provided CSV file.  If none provided, print the help."""
@@ -311,7 +339,7 @@ def main():
         print(f"Driver Analysis: {parse(sys.argv[1]).guess_stints()}")
 
     # Not sure how/when tests are normally done in python, so start here:
-    test_parseLapTime()
+    test_parse_lap_time()
     test_stint_guessing()
 
 if __name__=="__main__":
