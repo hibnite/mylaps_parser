@@ -322,7 +322,8 @@ def test_stint_guessing():
     # The guessing algorithm is expected to combine the first pit stop, because
     # it wasn't a driver change, and not be fooled by the early pit stop.
     expected_stints = [ 35, 66, 96, 117 ]
-    stints = parse("./sample_files/brainerd_sat.csv").guess_stints(timedelta(minutes = 2))
+    filename = "./sample_files/luckydog_brainerd_07-23-2022_cutlass.csv"
+    stints = parse(filename).guess_stints(timedelta(minutes = 2))
     for guess, expected in zip(stints, expected_stints):
         #print(f"guess: {guess.laps[-1].number}, expected: {expected}")
         assert guess.laps[-1].number == expected
