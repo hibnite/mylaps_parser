@@ -11,19 +11,74 @@ from datetime import datetime,timedelta
 from statistics import stdev
 
 class Lap:
+    """
+    @brief Convenient container for tracking data about a lap.
+
+    Attributes:
+        number       : int
+            The absolute lap number/count.
+        time         : timedelta
+            The time the lap took to complete.
+        diff_to_last : timedelta
+            The time difference between this lap and the previous lap.
+    """
+
     def __init__(self, lap_number: int, lap_time: timedelta, diff_to_last: timedelta):
-        self.number = lap_number
-        self.time = lap_time
-        self.diff_to_last = diff_to_last
+        """
+        @brief Initialize the new Lap instance.
+
+        @param[in] lap_number: int
+            The absolute lap number or lap count.
+        @param[in] lap_time: datetime.timedelta
+            The time the lap took to complete, represented by a timedelta.
+        @param[in] diff_to_last: datetime.timedelta
+            The time difference between this lap time and the previous lap.
+        """
+        self._number = lap_number
+        self._time = lap_time
+        self._diff_to_last = diff_to_last
+
+    # Read-only field accessors
+    @property
+    def number(self):
+        """Lap number"""
+        return self._number
+
+    @property
+    def time(self):
+        """Lap time"""
+        return self._time
+
+    @property
+    def diff_to_last(self):
+        """Time difference to previous lap"""
+        return self._diff_to_last
 
     def __str__(self):
+        """
+        @return a human-readable string containing lap time and number.
+        """
         return f"{self.time}, #{self.number}"
 
     def __repr__(self):
+        """
+        @return a string containing a printable representation of this object.
+        """
         return f"Lap #{self.number}, Time: {self.time}, Diff-to-Last: {self.diff_to_last}"
 
     @classmethod
     def from_dictionary(cls, entry):
+        """
+        @brief Create a Lap from a dictionary entry (parsed from a CSV file)
+
+        Requires the dictionary entry to contain the following key/value pairs:
+            'Lap'              -> str   (ex. "12")
+            'Lap Time'         -> str   (ex. "2:15.123" or "10:04:05.026")
+            'Diff to Last Lap' -> str   (ex. "0.000" or "-" or "3:15.943")
+
+        The corresponding string values will be converted to data formats
+        required by the Lap::__init__() method.
+        """
         return cls(lap_number = int(entry['Lap']),
                    lap_time = parse_lap_time(entry['Lap Time']),
                    diff_to_last = parse_lap_time(entry['Diff to Last Lap']))
