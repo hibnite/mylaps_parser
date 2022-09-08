@@ -250,36 +250,33 @@ class Laps(list):
         #print(temp_stint)
         return stints
 
+    @classmethod
+    def from_csv_file(cls, csv_filename):
+        """
+        @brief Parse the provided CSV file and return a Laps object.
 
-def parse(csv_filename) -> Laps:
-    """
-    @brief Parse the provided CSV file and return a list of Laps.
+        The CSV file is assumed to be formatted where the first line is
+        the column header, and the rest is lap timeing data following the
+        order of the column headings.
+        Instead of hardcoding the headings, we want to parse them and use them
+        as the dictionary keys.
+        Should look something like:
+        "Lap","Pos","Lap Time","Diff to Last Lap","Diff to Best Lap","Gap in Front","Diff to P1","Speed"
+        "1","18","2:52.343","0.000","51.861","32.297","3:13.111","52.221 mi/h"
 
-    The CSV file is assumed to be formatted where the first line is
-    the column header, and the rest is lap timeing data following the
-    order of the column headings.
-    Instead of hardcoding the headings, we want to parse them and use them
-    as the dictionary keys.
-    Should look something like:
-    "Lap","Pos","Lap Time","Diff to Last Lap","Diff to Best Lap","Gap in Front","Diff to P1","Speed"
-    "1","18","2:52.343","0.000","51.861","32.297","3:13.111","52.221 mi/h"
-
-    Everything is a string, so part of parsing will be to convert the data
-    to a usable form:
-    "Lap" -> integer
-    "Lap Time" -> timedate.timedelta
-    "Diff to Last Lap" -> timedate.timedelta
-    """
-    print(f"Filename: {csv_filename}")
-    laps = Laps()
-    # Open read-only, text-mode, UTF-8 encoding
-    with open(csv_filename, mode='rt', encoding='utf-8') as csv_file:
-        reader = csv.DictReader(csv_file)
-        for entry in reader:
-            laps.append(Lap.from_dictionary(entry))
-        csv_file.close()
-    print(f"Found {len(laps)} laps")
-    return laps
+        Everything is a string, so part of parsing will be to convert the data
+        to a usable form -- but we'll let Lap::from_dictionary() handle that.
+        """
+        print(f"Filename: {csv_filename}")
+        laps = cls()
+        # Open read-only, text-mode, UTF-8 encoding
+        with open(csv_filename, mode='rt', encoding='utf-8') as csv_file:
+            reader = csv.DictReader(csv_file)
+            for entry in reader:
+                laps.append(Lap.from_dictionary(entry))
+            csv_file.close()
+        print(f"Found {len(laps)} laps")
+        return laps
 
 def parse_lap_time(lap_time: str) -> timedelta:
     '''
@@ -378,7 +375,7 @@ def test_stint_guessing():
     # it wasn't a driver change, and not be fooled by the early pit stop.
     expected_stints = [ 35, 66, 96, 117 ]
     filename = "./sample_files/luckydog_brainerd_07-23-2022_cutlass.csv"
-    stints = parse(filename).guess_stints(timedelta(minutes = 2))
+    stints = Laps.from_csv_file(filename).guess_stints(timedelta(minutes = 2))
     for guess, expected in zip(stints, expected_stints):
         #print(f"guess: {guess.laps[-1].number}, expected: {expected}")
         assert guess.laps[-1].number == expected
@@ -392,7 +389,7 @@ def main():
         print(f"Usage: {sys.argv[0]} <csv_filename>")
     else:
         print(f"sys.argv: {sys.argv}") # debug
-        print(f"Driver Analysis: {parse(sys.argv[1]).guess_stints()}")
+        print(f"Driver Analysis: {Laps.from_csv_file(sys.argv[1]).guess_stints()}")
 
     # Not sure how/when tests are normally done in python, so start here:
     test_parse_lap_time()
