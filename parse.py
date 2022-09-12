@@ -4,12 +4,15 @@ They post a CSV file per team per race.  For most race series, each day
 is timed as a separate race.  However, Lemons always times it as one race.
 """
 
+from functools import total_ordering
 import sys
 import csv
 import re
 from datetime import datetime,timedelta
 from statistics import mean,stdev
+import copy # for tests
 
+@total_ordering
 class Lap:
     """
     @brief Convenient container for tracking data about a lap.
@@ -65,6 +68,49 @@ class Lap:
         @return a string containing a printable representation of this object.
         """
         return f"Lap #{self.number}, Time: {self.time}, Diff-to-Last: {self.diff_to_last}"
+
+    def __sub__(self, other):
+        """
+        @return this lap minus the other lap, all fields
+        @return this lap's 'time' and 'time to previous' minus the provided time
+        """
+        if isinstance(other, Lap):
+            return Lap(self.number - other.number,
+                       self.time - other.time,
+                       self.diff_to_last - other.diff_to_last)
+
+        return Lap(self.number, self.time - other, self.diff_to_last - other)
+
+    def __add__(self, other):
+        """
+        @return this lap plus the other lap, all fields
+        @return this lap's 'time' and 'time to previous' plus the provided time
+        """
+        if isinstance(other, Lap):
+            return Lap(self.number + other.number,
+                       self.time + other.time,
+                       self.diff_to_last + other.diff_to_last)
+
+        return Lap(self.number, self.time + other, self.diff_to_last + other)
+
+    def __lt__(self, other):
+        """@return true if this Lap's time is less than the provided lap time"""
+        if isinstance(other, Lap):
+            return self.time < other.time
+
+        return self.time < other
+
+    def __eq__(self, other):
+        """
+        @return True if this Lap equals the provided Lap, all fields
+        @return True if this Lap's time equals the provided time
+        """
+        if isinstance(other, Lap):
+            return (self.number == other.number and
+                    self.time == other.time and
+                    self.diff_to_last == other.diff_to_last)
+
+        return self.time == other
 
     @classmethod
     def from_dictionary(cls, entry):
@@ -375,6 +421,24 @@ def test_lap_parse_time():
                                                          microseconds = 122000))
     print("Done.  Success!")
 
+def test_lap_operations():
+    print("test_lap_operations:")
+    first_lap = Lap(1, Lap.parse_time('2:30.1'), Lap.parse_time('-'))
+    other_lap = Lap(30, Lap.parse_time('3:30.2'), Lap.parse_time('2:00.0'))
+
+    assert first_lap < other_lap
+    assert first_lap < other_lap.time
+    assert first_lap != other_lap
+    assert first_lap != other_lap.time
+    assert other_lap >= first_lap
+    assert first_lap == Lap.parse_time('2:30.1')
+    # This will test the equals operator too; checks all fields
+    assert(other_lap - first_lap == Lap(lap_number = 29,
+                                        lap_time = Lap.parse_time('1:00.1'),
+                                        diff_to_last = Lap.parse_time('2:00.0')))
+    assert(copy.deepcopy(first_lap) + Lap.parse_time('2:00.0') == Lap.parse_time('4:30.1'))
+
+
 def test_stint_guessing():
     print("test_stint_guessing:")
     # In the Brainerd race, we had 5 drivers.
@@ -408,6 +472,7 @@ def main():
 
     # Not sure how/when tests are normally done in python, so start here:
     test_lap_parse_time()
+    test_lap_operations()
     test_stint_guessing()
 
 if __name__=="__main__":
