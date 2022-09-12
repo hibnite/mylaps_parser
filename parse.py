@@ -8,7 +8,7 @@ import sys
 import csv
 import re
 from datetime import datetime,timedelta
-from statistics import stdev
+from statistics import mean,stdev
 
 class Lap:
     """
@@ -260,8 +260,8 @@ class Laps(list):
         # If there's a stint that had less than the average number of laps,
         # see if it is still within the standard deviation when combined
         # with the next stint (if there is one):
-        average_lap_count = sum(laps_per_pit)/len(laps_per_pit)
-        std_dev_lap_count = stdev(laps_per_pit)
+        average_lap_count = mean(laps_per_pit)
+        std_dev_lap_count = stdev(laps_per_pit, average_lap_count)
         lower_limit = average_lap_count - std_dev_lap_count
         upper_limit = average_lap_count + std_dev_lap_count
         #print(f"Average: {average_lap_count}, Std Dev: {std_dev_lap_count}")
