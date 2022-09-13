@@ -300,7 +300,7 @@ class Laps(list):
         for lap in pit_laps:
             laps_per_pit.append(lap.number - last_count)
             last_count = lap.number
-        laps_per_pit.append(len(self) - pit_laps[-1].number) # include end of race (ie. last stint)
+        laps_per_pit.append(len(self) - last_count) # include end of race (ie. last stint)
         print(f"# of laps between pits: {laps_per_pit}")
 
         # If there's a stint that had less than the average number of laps,
