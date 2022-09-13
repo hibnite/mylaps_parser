@@ -320,7 +320,7 @@ class Laps(list):
                     lower_limit < lap_count + laps_per_pit[i+1] < upper_limit):
                 print(f"Combining stint {i+1} and {i+2} makes {lap_count + laps_per_pit[i+1]} laps")
                 laps_per_pit[i] += laps_per_pit[i+1]
-                laps_per_pit.remove(laps_per_pit[i+1])
+                del laps_per_pit[i+1]
         #print(f"After: {laps_per_pit}")
 
         # Convert back to a list of absolute lap numbers.
