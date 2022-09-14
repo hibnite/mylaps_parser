@@ -10,7 +10,6 @@ import csv
 import re
 from datetime import datetime,timedelta
 from statistics import mean,stdev
-import copy # for tests
 
 @total_ordering
 class Lap:
@@ -381,83 +380,6 @@ class Laps(list):
         print(f"Found {len(laps)} laps")
         return laps
 
-def test_lap_parse_time():
-    print("test_lap_parse_time:")
-    assert(Lap.parse_time('-0000')          == timedelta(hours =  0,
-                                                         minutes =  0,
-                                                         seconds =  0,
-                                                         microseconds = 0))
-    assert(Lap.parse_time(' 56.022')        == timedelta(hours =  0,
-                                                         minutes =  0,
-                                                         seconds = 56,
-                                                         microseconds = 22000))
-    assert(Lap.parse_time('56.022')         == timedelta(hours =  0,
-                                                         minutes =  0,
-                                                         seconds = 56,
-                                                         microseconds = 22000))
-    assert(Lap.parse_time('1:56.022')       == timedelta(hours =  0,
-                                                         minutes =  1,
-                                                         seconds = 56,
-                                                         microseconds = 22000))
-    assert(Lap.parse_time('  "1:56.022"')   == timedelta(hours =  0,
-                                                         minutes =  1,
-                                                         seconds = 56,
-                                                         microseconds = 22000))
-    assert(Lap.parse_time('15:12.001')      == timedelta(hours =  0,
-                                                         minutes = 15,
-                                                         seconds = 12,
-                                                         microseconds = 1000))
-    assert(Lap.parse_time('2:12:57.122')    == timedelta(hours =  2,
-                                                         minutes = 12,
-                                                         seconds = 57,
-                                                         microseconds = 122000))
-    assert(Lap.parse_time('02:12:57.122')   == timedelta(hours =  2,
-                                                         minutes = 12,
-                                                         seconds = 57,
-                                                         microseconds = 122000))
-    assert(Lap.parse_time('23:12:57.122')   == timedelta(hours = 23,
-                                                         minutes = 12,
-                                                         seconds = 57,
-                                                         microseconds = 122000))
-    print("Done.  Success!")
-
-def test_lap_operations():
-    print("test_lap_operations:")
-    first_lap = Lap(1, Lap.parse_time('2:30.1'), Lap.parse_time('-'))
-    other_lap = Lap(30, Lap.parse_time('3:30.2'), Lap.parse_time('2:00.0'))
-
-    assert first_lap < other_lap
-    assert first_lap < other_lap.time
-    assert first_lap != other_lap
-    assert first_lap != other_lap.time
-    assert other_lap >= first_lap
-    assert first_lap == Lap.parse_time('2:30.1')
-    # This will test the equals operator too; checks all fields
-    assert(other_lap - first_lap == Lap(lap_number = 29,
-                                        lap_time = Lap.parse_time('1:00.1'),
-                                        diff_to_last = Lap.parse_time('2:00.0')))
-    assert(copy.deepcopy(first_lap) + Lap.parse_time('2:00.0') == Lap.parse_time('4:30.1'))
-
-
-def test_stint_guessing():
-    print("test_stint_guessing:")
-    # In the Brainerd race, we had 5 drivers.
-    # Driver #1 had an extra pit stop, about 1 hour in, to check body bushings
-    # because of an excessive popping noise under cornering.
-    # Driver #4 came in early because wasn't feeling well.
-    #
-    # There were pit stops at laps: 23, 35, 66, 96, 117, end-of-race
-    #                                \  /    |   |   |     |
-    #                     Lap count:  35,   31, 30,  21,  42
-    #
-    # The guessing algorithm is expected to combine the first pit stop, because
-    # it wasn't a driver change, and not be fooled by the early pit stop.
-    expected_stints = [ 35, 66, 96, 117 ]
-    filename = "./sample_files/luckydog_brainerd_07-23-2022_cutlass.csv"
-    stints = Laps.from_csv_file(filename).guess_stints(timedelta(minutes = 2))
-    for guess, expected in zip(stints, expected_stints):
-        #print(f"guess: {guess.laps[-1].number}, expected: {expected}")
-        assert guess.laps[-1].number == expected
 
 def main():
     """Parse the provided CSV file.  If none provided, print the help."""
@@ -469,11 +391,6 @@ def main():
     else:
         print(f"sys.argv: {sys.argv}") # debug
         print(f"Driver Analysis: {Laps.from_csv_file(sys.argv[1]).guess_stints()}")
-
-    # Not sure how/when tests are normally done in python, so start here:
-    test_lap_parse_time()
-    test_lap_operations()
-    test_stint_guessing()
 
 if __name__=="__main__":
     main()
