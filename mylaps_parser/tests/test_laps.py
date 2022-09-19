@@ -4,7 +4,7 @@ Unit tests for Laps class functionality (which is a collection of Lap objects).
 
 import os
 from datetime import timedelta
-from mylaps_parser.parse import Laps
+from mylaps_parser.laps import Laps
 
 SAMPLE_FILES_DIR =  os.path.join(
                         os.path.dirname(os.path.realpath(__file__)),

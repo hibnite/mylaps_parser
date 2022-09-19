@@ -4,7 +4,7 @@ Unit tests for Lap class functionality.
 
 from datetime import timedelta
 import copy
-from mylaps_parser.parse import Lap
+from mylaps_parser.lap import Lap
 
 def test_lap_parse_time():
     """
