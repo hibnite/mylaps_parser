@@ -1,3 +1,13 @@
+"""
+This module houses the Lap class, which is convenient for parsing, storing,
+and operating on lap information (lap number, lap time, diff-to-last).
+
+This is intended for parsing CSV files from speedhive.mylaps.com, which
+is most notable in the implementation of the methods:
+  Lap.from_dictionary()
+  Lap.parse_time()
+"""
+
 from functools import total_ordering
 import re
 from datetime import datetime,timedelta

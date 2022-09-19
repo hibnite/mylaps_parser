@@ -1,3 +1,9 @@
+"""
+This module houses the Stint class, which is convenient for housing/analyzing
+"per-driver" driving stint information.  This has quite a bit of overlap
+with the Laps class, so it might eventually disappear, who knows.
+"""
+
 from datetime import timedelta
 from mylaps_parser.lap import Lap
 

@@ -1,3 +1,23 @@
+"""
+This module houses the Laps class, which is convenient for parsing CSV files
+from speedhive.mylaps.com into a collection of Lap objects:
+  Laps.from_csv_file()
+
+There are also convenience methods for analyzing the collection of Lap data,
+such as filtering laps over a certain threshold, or finding the average and
+standard deviation.
+
+Additionally, there is an algorithm for "guessing stints", which is an
+attempt at dividing up the laps as "driver stints".  This is guesswork,
+as it isn't really possible to determine if a driver change has occurred
+purely from analyzing lap times.  Pit stops happen for a variety of reasons
+(black flag, mechanical issues, exhaustion, fueling only, etc.) and while
+most teams operate under similar patterns, there are always exceptions.
+For example, a college team might have more than the typical 4 driver
+setup, and might also do driver swaps more often to ensure everyone
+gets a turn in the car (especially if it isn't expected to make many laps).
+"""
+
 import csv
 from datetime import timedelta
 from statistics import mean,stdev
@@ -5,10 +25,18 @@ from mylaps_parser.lap import Lap
 from mylaps_parser.stint import Stint
 
 class Laps(list):
+    """
+    @brief A collection of Lap objects, for easily analyzing a group of laps.
+    """
+
     def __init_subclass__(cls) -> None:
         return super().__init_subclass__()
 
     def over_threshold(self, threshold: timedelta) -> list:
+        """
+        @return a list of Lap objects, where the difference to the previous
+                lap exceeds the provided time delta.
+        """
         return Laps([lap for lap in self if lap.diff_to_last > threshold])
 
     def total_time(self) -> timedelta:
@@ -18,6 +46,12 @@ class Laps(list):
         return sum([lap.diff_to_last for lap in self], timedelta())
 
     def average(self) -> Lap:
+        """
+        @return a Lap object contains the average lap time, average difference
+                to the previous lap time, and average number of laps between
+                laps (typically 1, but depends on how the collection has
+                been filtered).
+        """
         # The lap_number will be the "average number of laps" between laps.
         # This is the same as the last lap number / entries
         return Lap(lap_number = self[-1].number / len(self),
@@ -103,8 +137,8 @@ class Laps(list):
         Instead of hardcoding the headings, we want to parse them and use them
         as the dictionary keys.
         Should look something like:
-        "Lap","Pos","Lap Time","Diff to Last Lap","Diff to Best Lap","Gap in Front","Diff to P1","Speed"
-        "1","18","2:52.343","0.000","51.861","32.297","3:13.111","52.221 mi/h"
+"Lap","Pos","Lap Time","Diff to Last Lap","Diff to Best Lap","Gap in Front","Diff to P1","Speed"
+"1","18","2:52.343","0.000","51.861","32.297","3:13.111","52.221 mi/h"
 
         Everything is a string, so part of parsing will be to convert the data
         to a usable form -- but we'll let Lap::from_dictionary() handle that.
@@ -119,3 +153,42 @@ class Laps(list):
             csv_file.close()
         print(f"Found {len(laps)} laps")
         return laps
+
+# What kind of calculations do we want to do?
+# 1. We need to try to split everything into "stints"
+#    I guess part of that could be manual... how many drivers are there?
+#    Ideally, we'd be able to determine that automatically.
+#    What would such an algorithm look like?
+#
+#    Take the average of all the laps, and then the std. deviation.
+#    if the time is outside average +/- std. deviation, then it is a pit stop.
+#    Easier math to take the difference between the lap and the average and
+#    compare it to the std. deviation.
+#
+#    Maybe a simpler algorithm... would be to look at "Diff to Last Lap".
+#    But what's the threshold there?  2 minutes?
+#    Even with just a driver change, it might take 2 minutes, right?
+#    Have to balance black flag laps... if you spun the car, then the lap
+#    will probably be quite a bit longer than the last.
+#
+#    Then, there's no guarantee that there was a driver change... let's say
+#    the driver has to be in the car for at least an hour.
+#    This means that if a driver gets a black flag (or comes in for any reason)
+#    and then goes back out, we'll flag it as another driver.
+#
+#    Todo: What if we look at the slow laps (ie. > 2 min diff to last lap), and
+#          we consider it a pit if there isn't another stop in the next hour?
+#          I guess... there's really no way to tell.
+#          I mean, it could be a new driver that went out, and had to pit again
+#          you know?  Like maybe they needed their steering wheel adjusted...
+#
+# Okay, another idea.
+# Unfortunately, this requires repetition, but who cares...
+# In fact, this could be part of a DriverList class or something.
+# Take an average of the time-between-slow-laps.
+#
+# Once we have laps organized per-stint, we can then do per-stint analytics:
+# - average lap time (excluding pit lap(s))
+# - time in car
+# - fastest lap (# and time)
+# - number of laps
