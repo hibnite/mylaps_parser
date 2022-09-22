@@ -67,7 +67,9 @@ class Lap:
         """
         @return a string containing a printable representation of this object.
         """
-        return f"Lap #{self.number}, Time: {self.time}, Diff-to-Last: {self.diff_to_last}"
+        return f"Lap(lap_number={repr(self.number)}, " \
+                   f"lap_time={repr(self.time)}, "     \
+                   f"diff_to_last={repr(self.diff_to_last)})"
 
     def __sub__(self, other):
         """

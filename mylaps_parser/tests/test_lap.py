@@ -2,6 +2,7 @@
 Unit tests for Lap class functionality.
 """
 
+import datetime   # needed for test_lap_repr
 from datetime import timedelta
 import copy
 from mylaps_parser.lap import Lap
@@ -74,3 +75,15 @@ def test_lap_operations():
                                         diff_to_last = Lap.parse_time('2:00.0')))
     assert(copy.deepcopy(first_lap) + Lap.parse_time('2:00.0') == Lap.parse_time('4:30.1'))
     print("Done.  Success!")
+
+def test_lap_repr():
+    """
+    Test to ensure one can construct an identical Lap object using its repr().
+    """
+    print(f"test_lap_repr: (requires {datetime.timedelta})")
+    sample_lap = Lap(5, Lap.parse_time('2:34.567'), Lap.parse_time('-'))
+    print(f"Sample lap: {sample_lap}, repr(): {repr(sample_lap)}")
+    # pylint: disable=eval-used
+    reconstructed = eval(repr(sample_lap))
+    print(f"reconstructed: {reconstructed}, repr(): {repr(reconstructed)}")
+    assert reconstructed == sample_lap, "Lap constructed from repr() should match."
