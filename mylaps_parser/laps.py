@@ -24,7 +24,7 @@ from statistics import mean,stdev
 from mylaps_parser.lap import Lap
 from mylaps_parser.stint import Stint
 
-class Laps(list):
+class Laps(list[Lap]):
     """
     @brief A collection of Lap objects, for easily analyzing a group of laps.
     """
@@ -32,7 +32,7 @@ class Laps(list):
     def __init_subclass__(cls) -> None:
         return super().__init_subclass__()
 
-    def over_threshold(self, threshold: timedelta) -> list:
+    def over_threshold(self, threshold: timedelta) -> list[Lap]:
         """
         @return a list of Lap objects, where the difference to the previous
                 lap exceeds the provided time delta.
@@ -40,9 +40,15 @@ class Laps(list):
         return Laps([lap for lap in self if lap.diff_to_last > threshold])
 
     def total_time(self) -> timedelta:
+        """
+        @return the total time for all Laps
+        """
         return sum([lap.time for lap in self], timedelta())
 
     def total_diff_time(self) -> timedelta:
+        """
+        @return the total time difference between all laps (for averaging)
+        """
         return sum([lap.diff_to_last for lap in self], timedelta())
 
     def average(self) -> Lap:
@@ -58,7 +64,7 @@ class Laps(list):
                    lap_time = self.total_time() / len(self),
                    diff_to_last = self.total_diff_time() / len(self))
 
-    def guess_stints(self, pit_threshold = timedelta(minutes = 2)) -> list:
+    def guess_stints(self, pit_threshold: timedelta = timedelta(minutes = 2)) -> list[Stint]:
         # First, find all the laps over the threshold (ie. pit laps).
         # These are the interesting points, because it is where a driver
         # change may have occurred (ie. new driving stint)
@@ -68,8 +74,8 @@ class Laps(list):
         # However, what we really want to know, is how many laps did the
         # driver perform BETWEEN pit stops.  Be sure to include the last
         # stint in the race (ie. the laps after the last pit stop).
-        laps_per_pit = []
-        last_count = 0
+        laps_per_pit: list[int] = []
+        last_count: int = 0
         for lap in pit_laps:
             laps_per_pit.append(lap.number - last_count)
             last_count = lap.number
@@ -79,10 +85,10 @@ class Laps(list):
         # If there's a stint that had less than the average number of laps,
         # see if it is still within the standard deviation when combined
         # with the next stint (if there is one):
-        average_lap_count = mean(laps_per_pit)
-        std_dev_lap_count = stdev(laps_per_pit, average_lap_count)
-        lower_limit = average_lap_count - std_dev_lap_count
-        upper_limit = average_lap_count + std_dev_lap_count
+        average_lap_count: float = mean(laps_per_pit)
+        std_dev_lap_count: float = stdev(laps_per_pit, average_lap_count)
+        lower_limit: float = average_lap_count - std_dev_lap_count
+        upper_limit: float = average_lap_count + std_dev_lap_count
         #print(f"Average: {average_lap_count}, Std Dev: {std_dev_lap_count}")
         #print(f"Acceptable lap count range: {lower_limit}-{upper_limit}")
 
@@ -104,8 +110,8 @@ class Laps(list):
         #print(f"Driver changes at laps: {driver_change_laps}")
 
         # Finally, return a list of Stints
-        stints = []
-        temp_stint = Stint(1)
+        stints: list[Stint] = []
+        temp_stint: Stint = Stint(1)
         # After parsing the CSV file, all the data is still in string form.
         # Convert the lap numbers into integers and the time durations
         # (ex. "Lap Time" and "Diff to Last Lap") into timedeltas.

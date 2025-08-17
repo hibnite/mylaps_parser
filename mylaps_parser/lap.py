@@ -26,7 +26,7 @@ class Lap:
             The time difference between this lap and the previous lap.
     """
 
-    def __init__(self, lap_number: int, lap_time: timedelta, diff_to_last: timedelta):
+    def __init__(self, lap_number: int, lap_time: timedelta, diff_to_last: timedelta) -> None:
         """
         @brief Initialize the new Lap instance.
 
@@ -43,21 +43,21 @@ class Lap:
 
     # Read-only field accessors
     @property
-    def number(self):
+    def number(self) -> int:
         """Lap number"""
         return self._number
 
     @property
-    def time(self):
+    def time(self) -> timedelta:
         """Lap time"""
         return self._time
 
     @property
-    def diff_to_last(self):
+    def diff_to_last(self) -> timedelta:
         """Time difference to previous lap"""
         return self._diff_to_last
 
-    def __str__(self):
+    def __str__(self) -> str:
         """
         @return a human-readable string containing lap time and number.
         """
