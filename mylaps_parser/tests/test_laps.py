@@ -36,3 +36,24 @@ def test_stint_guessing():
         #print(f"guess: {guess.laps[-1].number}, expected: {expected}")
         assert guess.laps[-1].number == expected
     print("Done.  Success!")
+
+def test_csv_no_quotes():
+    """
+    Test the Laps.guess_stints() method using sample CSV file(s) from
+    actual races; newer CSV files don't have double-quotes around everything.
+
+    This was crashing, not because of the missing quotes, but because there
+    are actually 3 non-text bytes at the beginning of the file. Hex values:
+    `EF BB BF`, which is the UTF-8 BOM (Byte Order Mark).
+    """
+    print("test_csv_no_quotes:")
+    # In the Road America race, we only made 8 laps and got rearended, which
+    # ended our race early.
+    expected_stints = [ 8 ]
+    filename = os.path.join(SAMPLE_FILES_DIR,
+                            "lemons_roadamerica_09-07-2024_cutlass.csv")
+    stints = Laps.from_csv_file(filename).guess_stints(timedelta(minutes = 2))
+    for guess, expected in zip(stints, expected_stints):
+        #print(f"guess: {guess.laps[-1].number}, expected: {expected}")
+        assert guess.laps[-1].number == expected
+    print("Done.  Success!")

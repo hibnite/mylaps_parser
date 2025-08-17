@@ -86,7 +86,9 @@ class Laps(list[Lap]):
         # see if it is still within the standard deviation when combined
         # with the next stint (if there is one):
         average_lap_count: float = mean(laps_per_pit)
-        std_dev_lap_count: float = stdev(laps_per_pit, average_lap_count)
+        std_dev_lap_count: float = 0.0
+        if len(laps_per_pit) > 1:
+            std_dev_lap_count = stdev(laps_per_pit, average_lap_count)
         lower_limit: float = average_lap_count - std_dev_lap_count
         upper_limit: float = average_lap_count + std_dev_lap_count
         #print(f"Average: {average_lap_count}, Std Dev: {std_dev_lap_count}")
@@ -138,21 +140,30 @@ class Laps(list[Lap]):
         @brief Parse the provided CSV file and return a Laps object.
 
         The CSV file is assumed to be formatted where the first line is
-        the column header, and the rest is lap timeing data following the
+        the column header, and the rest is lap timing data following the
         order of the column headings.
         Instead of hardcoding the headings, we want to parse them and use them
         as the dictionary keys.
         Should look something like:
+```
 "Lap","Pos","Lap Time","Diff to Last Lap","Diff to Best Lap","Gap in Front","Diff to P1","Speed"
 "1","18","2:52.343","0.000","51.861","32.297","3:13.111","52.221 mi/h"
-
+```
+or, without double quotations:
+```
+Lap,Pos,Lap Time,Diff to Last Lap,Diff to Best Lap,Gap in Front,Diff to P1,Speed
+1,125,24:58.804,0.000,22:05.056,12.366,2 laps,9.723 mi/h
+```
         Everything is a string, so part of parsing will be to convert the data
         to a usable form -- but we'll let Lap::from_dictionary() handle that.
         """
         print(f"Filename: {csv_filename}")
         laps = cls()
-        # Open read-only, text-mode, UTF-8 encoding
-        with open(csv_filename, mode='rt', encoding='utf-8') as csv_file:
+        # Open read-only, text-mode, UTF-8 encoding with optional BOM support.
+        # The BOM (Byte Order Mark) is a special sequence of bytes at the
+        # beginning of the file, indicating the file encoding. For example,
+        # the UTF-8 BOM is `EF BB BF`.
+        with open(csv_filename, mode='rt', encoding='utf-8-sig') as csv_file:
             reader = csv.DictReader(csv_file)
             for entry in reader:
                 laps.append(Lap.from_dictionary(entry))
